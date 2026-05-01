@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة قسم الكيمياء - مدرسة ناصر العطية</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.prod.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Changa:wght@400;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --ai-primary: #004a77; 
+            --ai-secondary: #cce9ff; 
+            --border-color: #eef2f6;
+            --sidebar-width: 350px;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Tajawal', sans-serif; background-color: #fff; overflow: hidden; }
+        #app { display: flex; height: 100vh; width: 100vw; }
+
+        /* القائمة الجانبية */
+        .sidebar { width: var(--sidebar-width); background: #fff; border-left: 1px solid var(--border-color); display: flex; flex-direction: column; transition: 0.3s ease; z-index: 100; position: relative; }
+        .sidebar-hidden { width: 0 !important; transform: translateX(100%); opacity: 0; visibility: hidden; }
+        .header { padding: 20px; text-align: center; border-bottom: 2px solid var(--ai-secondary); flex-shrink: 0; }
+        .header h2 { font-family: 'Changa', sans-serif; color: var(--ai-primary); margin: 0; font-size: 1.2rem; }
+
+        /* قائمة الأهداف */
+        .goals-list { flex: 1; padding: 15px; overflow-y: auto; border-bottom: 1px solid var(--border-color); }
+        .goal-card { border: 1px solid var(--border-color); border-radius: 10px; margin-bottom: 10px; cursor: pointer; background: #fafafa; }
+        .goal-card.active { border-color: var(--ai-primary); background: #fff; }
+        .goal-label { padding: 12px; display: flex; justify-content: space-between; align-items: center; color: var(--ai-primary); font-weight: bold; font-size: 0.9rem; }
+        .goal-content { padding: 12px; border-top: 1px dashed var(--ai-secondary); color: #334155; line-height: 1.6; }
+
+        /* لوحة أدوات التحكم المنفصلة */
+        .toolbox-panel { background: #fdfdfd; border-top: 2px solid var(--ai-secondary); flex-shrink: 0; transition: 0.3s ease; }
+        .toolbox-header { padding: 10px 15px; background: var(--ai-secondary); color: var(--ai-primary); display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+        .toolbox-body { padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .collapsed-body { display: none; }
+
+        /* معاينة الخط واللون */
+        .preview-box { height: 50px; background: #fff; border: 1px solid var(--border-color); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .preview-circle { border-radius: 50%; transition: 0.1s; }
+
+        .tool-row { display: flex; flex-direction: column; gap: 5px; }
+        .tool-row label { font-size: 0.75rem; color: var(--ai-primary); font-weight: bold; display: flex; justify-content: space-between; }
+        
+        .action-btns { display: flex; gap: 10px; margin-top: 5px; }
+        .btn-tool { flex: 1; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.8rem; border: 1px solid #ddd; }
+
+        /* منطقة المحتوى والسبورة */
+        .content { flex: 1; display: flex; flex-direction: column; position: relative; background: #f8f9fa; }
+        .tabs-bar { background: #fff; padding: 12px 20px; display: flex; gap: 8px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
+        .tab-btn { padding: 8px 18px; border: none; background: transparent; color: #64748b; cursor: pointer; border-radius: 50px; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+        .tab-btn.active { background-color: var(--ai-secondary); color: var(--ai-primary); }
+
+        .iframe-stage { flex: 1; padding: 15px; position: relative; overflow: hidden; }
+        iframe { width: 100%; height: 100%; border-radius: 15px; border: 1px solid var(--border-color); background: #fff; }
+        
+        /* مؤشر القلم (النقطة) */
+        .pen-cursor {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+            border: 1px solid rgba(255,255,255,0.5);
+            box-shadow: 0 0 4px rgba(0,0,0,0.2);
+        }
+
+        canvas { position: absolute; top: 15px; left: 15px; width: calc(100% - 30px); height: calc(100% - 30px); z-index: 50; border-radius: 15px; pointer-events: none; }
+        canvas.active { pointer-events: auto; cursor: none; } /* إخفاء مؤشر الماوس العادي تماماً */
+
+        /* إعدادات إضافية */
+        .toggle-sidebar { position: absolute; top: 50%; right: 0; width: 20px; height: 40px; background: var(--ai-secondary); border: none; border-radius: 8px 0 0 8px; cursor: pointer; color: var(--ai-primary); z-index: 101; }
+        .floating-config { position: fixed; bottom: 20px; left: 20px; z-index: 1000; }
+        .config-btn { width: 45px; height: 45px; border-radius: 50%; background: var(--ai-primary); color: #fff; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-size: 1.2rem; }
+
+        .admin-panel { position: fixed; right: 20px; bottom: 80px; width: 300px; background: #fff; border-radius: 15px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); z-index: 2000; }
+        .admin-input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 8px; font-family: 'Tajawal'; }
+        
+        input[type="range"] { accent-color: var(--ai-primary); cursor: pointer; }
+        input[type="color"] { width: 100%; height: 35px; border: none; border-radius: 8px; cursor: pointer; background: none; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- نقطة الماوس التفاعلية (تظهر فوق السبورة فقط) -->
+    <div id="pen-dot" class="pen-cursor" :style="{ width: penSize + 'px', height: penSize + 'px', backgroundColor: penColor }"></div>
+
+    <aside class="sidebar" :class="{'sidebar-hidden': fullWidth}">
+        <div class="header">
+            <h2>قسم الكيمياء 🔬</h2>
+            <small>مدرسة ناصر العطية</small>
+        </div>
+
+        <div class="goals-list">
+            <div v-for="(goal, i) in currentGoals" :key="i" class="goal-card" :class="{ active: activeGoal === i }">
+                <div class="goal-label" @click="activeGoal = (activeGoal === i ? null : i)">
+                    <span>الهدف {{ i + 1 }}</span>
+                    <span>{{ activeGoal === i ? '▲' : '▼' }}</span>
+                </div>
+                <div v-if="activeGoal === i" class="goal-content animate__animated animate__fadeIn">
+                    <p>{{ goal }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- لوحة التحكم المنفصلة -->
+        <div class="toolbox-panel">
+            <div class="toolbox-header" @click="toolboxExpanded = !toolboxExpanded">
+                <span>إعدادات الشرح</span>
+                <span>{{ toolboxExpanded ? '▼' : '▲' }}</span>
+            </div>
+            <div class="toolbox-body" :class="{'collapsed-body': !toolboxExpanded}">
+                <div class="preview-box">
+                    <div class="preview-circle" :style="{ width: penSize + 'px', height: penSize + 'px', backgroundColor: penColor }"></div>
+                </div>
+                <div class="tool-row">
+                    <label>حجم القلم <span>{{ penSize }}px</span></label>
+                    <input type="range" min="2" max="60" v-model="penSize">
+                </div>
+                <div class="tool-row">
+                    <label>لون الكتابة</label>
+                    <input type="color" v-model="penColor">
+                </div>
+                <div class="action-btns">
+                    <button class="btn-tool" style="background:#fee2e2; color:#dc2626;" @click="clearCanvas">🗑️ مسح</button>
+                    <button class="btn-tool" :style="{ background: penMode ? '#0ea5e9' : '#f1f5f9', color: penMode ? '#fff' : '#475569' }" @click="penMode = !penMode">
+                        {{ penMode ? 'ايقاف القلم' : 'تفعيل القلم' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="content">
+        <button class="toggle-sidebar" @click="fullWidth = !fullWidth">{{ fullWidth ? '◀' : '▶' }}</button>
+        <nav class="tabs-bar">
+            <div v-for="(tab, i) in tabs" :key="i" style="display:flex; align-items:center;">
+                <button @click="currentTab = i" :class="['tab-btn', { active: currentTab === i }]">{{ tab.name }}</button>
+                <button v-if="showAdmin" style="color:red; border:none; background:none; cursor:pointer;" @click="removeTab(i)">✕</button>
+            </div>
+        </nav>
+        
+        <div class="iframe-stage" id="stage-area">
+            <iframe v-if="tabs.length > 0" :src="tabs[currentTab].url" allowfullscreen></iframe>
+            <canvas id="canvas" :class="{ active: penMode }"></canvas>
+        </div>
+    </main>
+
+    <div class="floating-config">
+        <button class="config-btn" @click="showAdmin = !showAdmin">⚙️</button>
+    </div>
+
+    <div v-if="showAdmin" class="admin-panel animate__animated animate__zoomIn">
+        <input class="admin-input" v-model="newTab.name" placeholder="اسم النشاط">
+        <input class="admin-input" v-model="newTab.url" placeholder="الرابط">
+        <textarea class="admin-input" v-model="newTab.goalsStr" placeholder="الأهداف (سطر لكل هدف)" rows="4"></textarea>
+        <button class="btn-tool" style="width:100%; background:var(--ai-primary); color:#fff;" @click="addTab">إضافة ✅</button>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, onMounted, watch, computed } = Vue;
+
+    createApp({
+        setup() {
+            const STORAGE_KEY = 'chem_lab_final_v6';
+            const tabs = ref(JSON.parse(localStorage.getItem(STORAGE_KEY)) || [{ name: 'مختبر الكيمياء', url: 'https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_all.html?locale=ar', goals: ['دراسة مكونات الذرة'] }]);
+            const currentTab = ref(0);
+            const activeGoal = ref(null);
+            const fullWidth = ref(false);
+            const showAdmin = ref(false);
+            const toolboxExpanded = ref(true);
+            
+            const penSize = ref(8);
+            const penColor = ref('#004a77');
+            const penMode = ref(false);
+
+            const newTab = ref({ name: '', url: '', goalsStr: '' });
+            const currentGoals = computed(() => tabs.value[currentTab.value]?.goals || []);
+
+            watch(tabs, (v) => localStorage.setItem(STORAGE_KEY, JSON.stringify(v)), { deep: true });
+
+            const addTab = () => {
+                if (newTab.value.name && newTab.value.url) {
+                    tabs.value.push({ name: newTab.value.name, url: newTab.value.url, goals: newTab.value.goalsStr.split('\n').filter(g => g.trim()) });
+                    newTab.value = { name: '', url: '', goalsStr: '' };
+                    showAdmin.value = false;
+                }
+            };
+
+            const removeTab = (i) => { if(confirm('حذف؟')) tabs.value.splice(i, 1); };
+
+            let ctx, canvas, penDot;
+            onMounted(() => {
+                canvas = document.getElementById('canvas');
+                penDot = document.getElementById('pen-dot');
+                ctx = canvas.getContext('2d');
+                
+                const resize = () => { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; };
+                resize(); window.addEventListener('resize', resize);
+
+                // التحكم في حركة النقطة (المؤشر البديل للصليب)
+                window.addEventListener('mousemove', (e) => {
+                    if (penMode.value) {
+                        const rect = canvas.getBoundingClientRect();
+                        // التحقق ما إذا كان الماوس داخل حدود السبورة
+                        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                            penDot.style.display = 'block';
+                            penDot.style.left = e.clientX + 'px';
+                            penDot.style.top = e.clientY + 'px';
+                        } else {
+                            penDot.style.display = 'none';
+                        }
+                    } else {
+                        penDot.style.display = 'none';
+                    }
+                });
+
+                let drawing = false;
+                canvas.addEventListener('mousedown', () => { if(penMode.value) drawing = true; });
+                canvas.addEventListener('mouseup', () => { drawing = false; ctx.beginPath(); });
+                canvas.addEventListener('mousemove', (e) => {
+                    if(!drawing || !penMode.value) return;
+                    ctx.lineWidth = penSize.value;
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = penColor.value;
+                    const rect = canvas.getBoundingClientRect();
+                    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+                });
+            });
+
+            return { 
+                tabs, currentTab, activeGoal, fullWidth, showAdmin, toolboxExpanded,
+                penSize, penColor, penMode, newTab, currentGoals, 
+                addTab, removeTab, clearCanvas: () => ctx.clearRect(0,0,canvas.width,canvas.height)
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
